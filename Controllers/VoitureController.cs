@@ -1,6 +1,6 @@
-﻿using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using TP3_API.Models;
+using TP3_API.Repositories;
 
 namespace TP3_API.Controllers
 {
@@ -8,34 +8,33 @@ namespace TP3_API.Controllers
     [ApiController]
     public class VoitureController : ControllerBase
     {
-        public static List<Voiture> voitures = new List<Voiture>
-        {
-            new Models.Voiture { ID = 1, Name = "Toyota", Model = "Corolla" },
-            new Models.Voiture { ID = 2, Name = "Honda", Model = "Civic" },
-            new Models.Voiture { ID = 3, Name = "Ford", Model = "Mustang" }
-        };
+        private readonly IVoitureRepository _voitureRepository;
 
+        public VoitureController(IVoitureRepository voitureRepository)
+        {
+            _voitureRepository = voitureRepository;
+        }
 
         [HttpGet("GetVoitures")]
-        public ActionResult<List<Voiture>> Get()
+        public async Task<ActionResult<List<Voiture>>> Get()
         {
-            return Ok(voitures);
+            return Ok(await _voitureRepository.GetAllAsync());
         }
-        // GET: Get car by ID
+
         [HttpGet("GetVoitureById/{id}")]
-        public ActionResult<Voiture> GetVoitureById(int id)
+        public async Task<ActionResult<Voiture>> GetVoitureById(int id)
         {
-            var voiture = voitures.FirstOrDefault(v => v.ID == id);
+            var voiture = await _voitureRepository.GetByIdAsync(id);
             if (voiture == null)
             {
                 return NotFound();
             }
+
             return Ok(voiture);
         }
 
-        // POST: Add a new car with 2 if conditions (voiture == null) & (name required)
         [HttpPost("AddVoiture")]
-        public ActionResult<Voiture> AddVoiture(Voiture voiture)
+        public async Task<ActionResult<Voiture>> AddVoiture(Voiture voiture)
         {
             if (voiture == null)
             {
@@ -45,38 +44,42 @@ namespace TP3_API.Controllers
             {
                 return BadRequest("Name is required.");
             }
-            voiture.ID = voitures.Max(v => v.ID) + 1;
-            voitures.Add(voiture);
+
+            await _voitureRepository.AddAsync(voiture);
             return CreatedAtAction(nameof(GetVoitureById), new { id = voiture.ID }, voiture);
         }
 
-
-        // PUT: Update a car 
         [HttpPut("UpdateVoiture/{id}")]
-        public IActionResult UpdateVoiture(int id, Voiture updatedVoiture)
+        public async Task<IActionResult> UpdateVoiture(int id, Voiture updatedVoiture)
         {
-            var voiture = voitures.FirstOrDefault(v => v.ID == id);
+            if (updatedVoiture == null)
+            {
+                return BadRequest("Voiture cannot be null.");
+            }
+
+            var voiture = await _voitureRepository.GetByIdAsync(id);
             if (voiture == null)
             {
                 return NotFound();
             }
+
             voiture.Name = updatedVoiture.Name;
             voiture.Model = updatedVoiture.Model;
+            await _voitureRepository.UpdateAsync(voiture);
             return NoContent();
         }
 
-        // DELETE: Delete a car
         [HttpDelete("DeleteVoiture/{id}")]
-        public IActionResult DeleteVoiture(int id)
+        public async Task<IActionResult> DeleteVoiture(int id)
         {
-            var voiture = voitures.FirstOrDefault(v => v.ID == id);
+            var voiture = await _voitureRepository.GetByIdAsync(id);
             if (voiture == null)
             {
                 return NotFound();
             }
-            voitures.Remove(voiture);
+
+            await _voitureRepository.DeleteAsync(voiture);
             return NoContent();
         }
     }
-
 }
